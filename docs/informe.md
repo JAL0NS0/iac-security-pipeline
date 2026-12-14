@@ -1,7 +1,9 @@
 # Tarea 4 – Análisis de seguridad IaC en el pipeline
 
 **Integrante:** Joaquin Marroquin, carné 20004254 (trabajo individual)
+
 **Repositorio:** https://github.com/JAL0NS0/iac-security-pipeline
+
 **Uso de IA:** se usó Claude Code como apoyo para armar el repositorio (workflow, remediaciones, política) y el borrador de este informe. Los resultados se ejecutaron con las herramientas reales (Checkov 3.4.5, ansible-lint 26.11.0 en un contenedor Linux) y los integrantes los revisaron.
 
 El proyecto parte de los archivos de práctica de la guía del curso (Terraform, Ansible y Dockerfile con errores intencionales). No se despliega nada; la contraseña `SuperSecreta123` es ficticia.
@@ -28,6 +30,12 @@ Comandos: `checkov -d infra`, `checkov -d ansible`, `checkov -f docker/Dockerfil
 | 4 | CKV_SECRET_6 | `main.tf` y `Dockerfile` | Contraseña de la base en texto plano en el código y en `ENV` de la imagen: quien lea el repo o la imagen la obtiene. |
 | 5 | CKV_ANSIBLE_1/2 | tareas `uri` y `get_url` | `validate_certs` desactivado: un atacante en la red (MITM) puede servir un script falso, que luego se ejecuta con `become`. |
 
+**Evidencia:**
+
+![Línea base de Checkov por tipo de archivo](capturas/01-base-checkov.png)
+
+![Línea base de ansible-lint, perfil production](capturas/02-base-ansible-lint.png)
+
 Otros relevantes: CKV_AWS_16 (RDS sin cifrar), CKV_DOCKER_3 (contenedor como root), CKV_DOCKER_1 (puerto 22 expuesto), `no-changed-when` y `package-latest` de ansible-lint.
 
 ## 2. Diseño del pipeline
@@ -41,20 +49,43 @@ Archivo `.github/workflows/iac-security.yml`, job **Escaneo IaC**.
 - **Versiones fijas:** `checkov==3.4.5 ansible-core==2.22.0 ansible-lint==26.11.0`. Así el escaneo es reproducible: una versión nueva con reglas nuevas no rompe de un día para otro PRs que no tienen nada que ver, y las actualizaciones se hacen a propósito, en su propio PR. También reduce el riesgo de que un paquete nuevo comprometido se ejecute en el CI.
 - **Protección de `main`:** PR obligatorio y status check requerido «Escaneo IaC».
 
+Ejecución del pipeline sobre la línea base en `main`: los pasos de reporte terminan bien y **Gate Checkov** falla, como se espera.
+
+![Ejecución en rojo sobre la línea base](capturas/03-actions-rojo.png)
+
 ## 3. Evidencia del gate
 
-PR bloqueado (cerrado sin fusionar): _[enlace]_. Rama `demo/ssh-abierto`: cambia `admin_cidr` a `0.0.0.0/0`.
+PR bloqueado (cerrado sin fusionar): https://github.com/JAL0NS0/iac-security-pipeline/pull/2. La rama `demo/ssh-abierto` cambia `admin_cidr` a `0.0.0.0/0`, lo que abre SSH al mundo.
 
-_[Captura: job en rojo con CKV_AWS_24]_
-_[Captura: botón Merge deshabilitado por el check requerido]_
+**Protección de la rama `main`** (ruleset «Proteger main»): exige PR y el status check **Escaneo IaC**, sin lista de bypass.
+
+![Ruleset de main activo](capturas/06-ruleset-main.png)
+
+![Reglas del ruleset: PR obligatorio y check Escaneo IaC requerido](capturas/06b-ruleset-reglas.png)
+
+**El PR queda bloqueado:** el check **Escaneo IaC** falla (marcado como *Required*) y el botón de merge está deshabilitado.
+
+![PR bloqueado por el check requerido](capturas/07-pr-bloqueado.png)
+
+El paso **Gate Checkov** falla con `CKV_AWS_24` (SSH abierto a 0.0.0.0/0) y el proceso termina con código de salida 1.
+
+![Log del gate con CKV_AWS_24](capturas/08-job-rojo-ssh.png)
 
 ## 4. Evidencia SARIF
 
-_[Captura: Security → Code scanning con los hallazgos de la categoría `checkov`]_
+El paso «Publicar en Code Scanning» sube el SARIF de Checkov. Los hallazgos aparecen en Security → Code scanning, categoría `checkov`.
+
+![Code scanning con los hallazgos de Checkov](capturas/04-code-scanning.png)
+
+Nota: Checkov incluye en el SARIF también el hallazgo de la excepción documentada (Multi-AZ, sección 6). Por eso en el PR de remediación aparece como alerta nueva, aunque no bloquea el merge: el gate usa el código de salida de Checkov, y ahí esa regla figura como omitida.
 
 ## 5. Remediación
 
-PR de corrección (fusionado, job en verde): _[enlace]_. Un commit por tipo de corrección.
+PR de corrección (fusionado, job en verde): https://github.com/JAL0NS0/iac-security-pipeline/pull/1. Un commit por tipo de corrección.
+
+![PR de remediación con todos los checks en verde](capturas/05-pr-remediacion.png)
+
+![Commits del PR, uno por tipo de corrección](capturas/05b-pr-commits.png)
 
 | ID | Recurso | Cambio aplicado | Resultado |
 |---|---|---|---|
@@ -77,6 +108,12 @@ PR de corrección (fusionado, job en verde): _[enlace]_. Un commit por tipo de c
 
 Resultado final (Linux, versiones fijas del pipeline): Checkov con 0 fallas y 1 omitida (la excepción de la sección 6), `ansible-playbook --syntax-check` correcto y `ansible-lint --profile production` en verde.
 
+![Resultado final en Linux: Checkov, syntax-check, ansible-lint y política propia](capturas/09-final-local.png)
+
+Lista de PR: el de remediación fusionado (job en verde) y el de bloqueo cerrado sin fusionar.
+
+![PR cerrados: remediación fusionada y demo sin fusionar](capturas/10-lista-prs.png)
+
 ## 6. Excepción documentada
 
 En `infra/rds.tf`:
@@ -88,7 +125,7 @@ En `infra/rds.tf`:
 - **Por qué es aceptable:** CKV_AWS_157 (Multi-AZ) afecta la disponibilidad, no la confidencialidad ni la integridad. Es un entorno de práctica sin SLA y Multi-AZ duplicaría el costo. El resto de protecciones (cifrado, red privada, respaldos de 7 días) sí se aplican.
 - **Quién debe aprobarla:** el responsable de infraestructura/plataforma, con visto bueno del responsable de seguridad. Se reevalúa al vencer (2027-03-31) o antes si el entorno pasa a producción.
 - Checkov no hace cumplir la fecha de vencimiento (ver conclusiones).
-- _[Cambiar aprobador y ticket por los reales antes de entregar.]_
+- La referencia `EXC-2026-001`, el ticket `SEC-142` y el aprobador son simulados para esta práctica: no hay una organización real que apruebe la excepción.
 
 ## 7. Política propia
 
@@ -112,6 +149,8 @@ Integrada en el pipeline con `--external-checks-dir politicas`.
 
 - **Falla:** `politicas/ejemplos/falla/db.tf` (1 día de respaldo) → `Failed checks: 1`. También falló sobre la línea base (sin `backup_retention_period`).
 - **Pasa:** `politicas/ejemplos/pasa/db.tf` (7 días) → `Passed checks: 1`, y `infra/` tras la remediación.
+
+El resultado de ambos casos se ve en la última captura de la sección 5 (bloques «Politica (falla)» y «Politica (pasa)»).
 
 Comando: `checkov -d politicas/ejemplos/falla --external-checks-dir politicas --check CKV2_CURSO_1 --compact`.
 
