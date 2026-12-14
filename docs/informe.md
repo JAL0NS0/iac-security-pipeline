@@ -1,6 +1,6 @@
 # Tarea 4 – Análisis de seguridad IaC en el pipeline
 
-**Integrante:** _[Tu nombre completo]_ (trabajo individual)
+**Integrante:** Joaquin Marroquin, carné 20004254 (trabajo individual)
 **Repositorio:** https://github.com/JAL0NS0/iac-security-pipeline
 **Uso de IA:** se usó Claude Code como apoyo para armar el repositorio (workflow, remediaciones, política) y el borrador de este informe. Los resultados se ejecutaron con las herramientas reales (Checkov 3.4.5, ansible-lint 26.11.0 en un contenedor Linux) y los integrantes los revisaron.
 
