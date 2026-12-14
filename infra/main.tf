@@ -11,7 +11,7 @@ provider "aws" {
 variable "admin_cidr" {
   type        = string
   description = "Rango desde el que se permite administrar por SSH (VPN corporativa)"
-  default     = "10.10.0.0/24"
+  default     = "0.0.0.0/0"
 }
 
 resource "aws_security_group" "web" {
