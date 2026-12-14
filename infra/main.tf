@@ -2,16 +2,10 @@ provider "aws" {
   region = "us-east-1"
 }
 
-resource "aws_s3_bucket" "datos" {
-  bucket = "galileo-demo-datos"
-}
-
-resource "aws_s3_bucket_public_access_block" "datos" {
-  bucket                  = aws_s3_bucket.datos.id
-  block_public_acls       = false
-  block_public_policy     = false
-  ignore_public_acls      = false
-  restrict_public_buckets = false
+# Region distinta para la replicacion de S3
+provider "aws" {
+  alias  = "replica"
+  region = "us-west-2"
 }
 
 resource "aws_security_group" "web" {
