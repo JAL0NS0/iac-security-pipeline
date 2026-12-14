@@ -1,0 +1,5 @@
+reportes/
+.terraform/
+*.tfstate*
+__pycache__/
+.venv/
