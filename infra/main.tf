@@ -64,15 +64,3 @@ resource "aws_instance" "web" {
     encrypted = true
   }
 }
-
-resource "aws_db_instance" "db" {
-  identifier          = "demo-db"
-  engine              = "postgres"
-  instance_class      = "db.t3.micro"
-  allocated_storage   = 20
-  username            = "admin"
-  password            = "SuperSecreta123"
-  publicly_accessible = true
-  storage_encrypted   = false
-  skip_final_snapshot = true
-}
