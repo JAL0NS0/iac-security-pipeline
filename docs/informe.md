@@ -1,7 +1,7 @@
 # Tarea 4 – Análisis de seguridad IaC en el pipeline
 
-**Integrantes:** _[Nombre 1]_, _[Nombre 2]_
-**Repositorio:** _[https://github.com/USUARIO/REPO]_
+**Integrante:** _[Tu nombre completo]_ (trabajo individual)
+**Repositorio:** https://github.com/JAL0NS0/iac-security-pipeline
 **Uso de IA:** se usó Claude Code como apoyo para armar el repositorio (workflow, remediaciones, política) y el borrador de este informe. Los resultados se ejecutaron con las herramientas reales (Checkov 3.4.5, ansible-lint 26.11.0 en un contenedor Linux) y los integrantes los revisaron.
 
 El proyecto parte de los archivos de práctica de la guía del curso (Terraform, Ansible y Dockerfile con errores intencionales). No se despliega nada; la contraseña `SuperSecreta123` es ficticia.
